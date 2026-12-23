@@ -75,8 +75,11 @@ export async function buildApp({ store, redis, queue, check = checkUrl, logger =
     if (monitor === 'full') return reply.code(409).send({ error: 'The monitor limit has been reached. Remove one first.' })
 
     // The monitor is already saved. If Redis is down, the next scheduled run picks it up.
-    const job = checkJob(monitor.id)
-    await queue.add(job.name, job.data, job.opts).catch((error) => request.log.warn(error, 'first check not queued'))
+    // BullMQ waits for a first connection without a time limit, so ask only when there is one.
+    if (redis.status === 'ready') {
+      const job = checkJob(monitor.id)
+      await queue.add(job.name, job.data, job.opts).catch((error) => request.log.warn(error, 'first check not queued'))
+    } else request.log.warn('first check not queued: no Redis connection')
     return reply.code(201).send(monitor)
   })
 

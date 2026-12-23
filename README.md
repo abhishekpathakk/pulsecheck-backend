@@ -36,7 +36,7 @@ One image runs three things: the API (default), the worker (`node src/worker.ts`
 
 ## Pipeline
 
-Every pull request runs: secret scan (Gitleaks), types, tests and SonarQube, CodeQL, Semgrep, OWASP Dependency-Check, Hadolint, image build, Trivy, a smoke test of the running containers, an OWASP ZAP scan of the API (`openapi.yaml`), and an SBOM. On `main`, the image that passed is pushed to ECR and signed with Cosign. SonarQube is skipped with a warning until `SONAR_TOKEN` is set.
+Every pull request runs: secret scan (Gitleaks), types, tests and SonarQube, CodeQL, Semgrep, OWASP Dependency-Check, Hadolint, image build, Trivy, a smoke test of the running containers, an OWASP ZAP scan of the API (`openapi.yaml`), and an SBOM. On `main`, the image that passed is pushed to ECR and signed with Cosign, and its digest is committed to `pulsecheck-argocd`. SonarQube is skipped with a warning until `SONAR_TOKEN` is set.
 
 ## API
 

@@ -2,7 +2,7 @@
 
 Backend for PulseCheck, a website uptime monitor.
 
-**Status:** first version runs locally. Containers and CI are not added yet.
+**Status:** first version works. CI builds and scans one image, and publishes it to AWS ECR from `main`.
 
 ## Run locally
 
@@ -22,6 +22,21 @@ npm run dev:worker            # terminal 2
 | Types | `npm run typecheck` |
 | Unit tests | `npm test` |
 | Integration tests (need Docker services) | `npm run test:integration` |
+| Built image, end to end (needs Docker services, and ports and names `api` and `worker` free) | `docker build -t pulsecheck-backend . && scripts/smoke-test.sh pulsecheck-backend` |
+
+## Container
+
+One image runs three things: the API (default), the worker (`node src/worker.ts`) and the migrations (see the end of the `Dockerfile`).
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL`, `REDIS_URL` | Required |
+| `HOST`, `PORT` | Listen address. The image sets `HOST=0.0.0.0` |
+| `TRUST_PROXY` | Address range of the load balancer, such as `10.0.0.0/16`. Without it, everyone behind the load balancer shares one rate limit |
+
+## Pipeline
+
+Every pull request runs: secret scan (Gitleaks), types, tests and SonarQube, CodeQL, Semgrep, OWASP Dependency-Check, Hadolint, image build, Trivy, a smoke test of the running containers, an OWASP ZAP scan of the API (`openapi.yaml`), and an SBOM. On `main`, the image that passed is pushed to ECR and signed with Cosign. SonarQube is skipped with a warning until `SONAR_TOKEN` is set.
 
 ## API
 
@@ -41,8 +56,7 @@ There is no login in v1, so do not expose this API publicly without access contr
 - **API:** Node.js + TypeScript, manages monitors and serves results
 - **Worker:** checks each monitored URL every minute, using jobs from Redis
 - **Database:** Postgres, with migrations kept in this repo
-- Docker Compose file for running the full stack locally
-- Planned: CI with secret scan, lint, tests, SAST, dependency scan, image scan, SBOM, signed image pushed to GHCR
+- Docker Compose file for Postgres and Redis, used locally and in CI
 
 The API and worker share data models, so they live in one repo but run as separate deployments that scale independently.
 

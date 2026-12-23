@@ -27,11 +27,15 @@ before(async () => {
 })
 beforeEach(async () => {
   await store.pool.query('TRUNCATE monitors CASCADE')
-  await queue.obliterate({ force: true })
+  await redis.flushdb()
   app = await buildApp({ store, redis, queue, check: fakeCheck })
 })
 after(async () => { await app.close(); await queue.close(); await redis.quit(); await store.close() })
 
+const instantCheck = async (target: typeof app, remoteAddress: string, forwardedFor?: string) => (await target.inject({
+  method: 'POST', url: '/api/checks', payload: { url: 'example.com' }, remoteAddress,
+  headers: forwardedFor ? { 'x-forwarded-for': forwardedFor } : {},
+})).statusCode
 const add = (url: string) => app.inject({ method: 'POST', url: '/api/monitors', payload: { url } })
 
 test('is ready when Postgres and Redis answer', async () => {
@@ -106,7 +110,28 @@ test('cleanup deletes only history older than 30 days', async () => {
 })
 test('limits instant checks to 20 a minute', async () => {
   const codes = []
-  for (let i = 0; i < 21; i++)
-    codes.push((await app.inject({ method: 'POST', url: '/api/checks', payload: { url: 'example.com' } })).statusCode)
+  for (let i = 0; i < 21; i++) codes.push(await instantCheck(app, '203.0.113.1'))
   assert.deepEqual([codes[19], codes[20]], [200, 429])
+})
+test('shares the limit between API pods', async () => {
+  const secondPod = await buildApp({ store, redis, queue, check: fakeCheck })
+  for (let i = 0; i < 20; i++) await instantCheck(i % 2 ? app : secondPod, '203.0.113.1')
+  assert.equal(await instantCheck(app, '203.0.113.1'), 429)
+  assert.equal(await instantCheck(secondPod, '203.0.113.1'), 429)
+  await secondPod.close()
+})
+test('limits each client separately behind a trusted load balancer', async () => {
+  const behindProxy = await buildApp({ store, redis, queue, check: fakeCheck, trustProxy: '10.0.0.0/16' })
+  for (let i = 0; i < 20; i++) await instantCheck(behindProxy, '10.0.0.5', '203.0.113.1')
+  assert.equal(await instantCheck(behindProxy, '10.0.0.5', '203.0.113.1'), 429)
+  assert.equal(await instantCheck(behindProxy, '10.0.0.5', '203.0.113.2'), 200)
+  // The load balancer appends the real address, so an invented one in front does not help.
+  assert.equal(await instantCheck(behindProxy, '10.0.0.5', '198.51.100.9, 203.0.113.1'), 429)
+  await behindProxy.close()
+})
+test('ignores a client address stated by an untrusted sender', async () => {
+  const behindProxy = await buildApp({ store, redis, queue, check: fakeCheck, trustProxy: '10.0.0.0/16' })
+  for (let i = 0; i < 20; i++) await instantCheck(behindProxy, '203.0.113.7', `198.51.100.${i}`)
+  assert.equal(await instantCheck(behindProxy, '203.0.113.7', '198.51.100.99'), 429)
+  await behindProxy.close()
 })

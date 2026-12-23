@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: PulseCheck API
+  version: 0.1.0
+servers:
+  - url: http://localhost:3000
+paths:
+  /healthz:
+    get:
+      summary: The process is running
+      responses:
+        "200": { description: Running }
+  /readyz:
+    get:
+      summary: Postgres and Redis are reachable
+      responses:
+        "200": { description: Ready }
+        "503": { description: A dependency is unreachable }
+  /api/checks:
+    post:
+      summary: Check a URL now, up to 20 a minute per client
+      requestBody: { $ref: "#/components/requestBodies/Url" }
+      responses:
+        "200": { description: Result of the check }
+        "400": { description: Invalid or blocked URL }
+        "429": { description: Too many checks }
+  /api/monitors:
+    get:
+      summary: All monitors with their last 60 checks
+      responses:
+        "200": { description: List of monitors }
+    post:
+      summary: Add a monitor
+      requestBody: { $ref: "#/components/requestBodies/Url" }
+      responses:
+        "201": { description: Created }
+        "400": { description: Invalid or blocked URL }
+        "409": { description: Already monitored, or the limit is reached }
+  /api/monitors/{id}:
+    delete:
+      summary: Remove a monitor and its history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Removed }
+        "400": { description: Invalid id }
+        "404": { description: Not found }
+components:
+  requestBodies:
+    Url:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [url]
+            properties:
+              url: { type: string, maxLength: 2048, example: https://example.com }

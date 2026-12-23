@@ -9,10 +9,11 @@ import type { Store } from './store.ts'
 
 interface Deps {
   store: Store
-  redis: Pick<Redis, 'ping'>
+  redis: Redis
   queue: Queue<JobData>
   check?: typeof checkUrl
   logger?: FastifyServerOptions['logger']
+  trustProxy?: string | false
 }
 
 const urlBody = {
@@ -26,9 +27,11 @@ const idParams = {
   params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } },
 }
 
-export async function buildApp({ store, redis, queue, check = checkUrl, logger = false }: Deps) {
-  const app = Fastify({ logger, bodyLimit: 16 * 1024 })
-  await app.register(rateLimit, { global: false })
+export async function buildApp({ store, redis, queue, check = checkUrl, logger = false, trustProxy = false }: Deps) {
+  const app = Fastify({ logger, trustProxy, bodyLimit: 16 * 1024 })
+  // Counted in Redis, so the limit holds across all API pods.
+  await app.register(rateLimit, { global: false, redis })
+  app.addHook('onRequest', async (_request, reply) => void reply.header('x-content-type-options', 'nosniff'))
 
   app.setErrorHandler((error: { statusCode?: number; message: string }, request, reply) => {
     const status = error.statusCode ?? 500

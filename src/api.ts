@@ -7,7 +7,9 @@ import { createStore } from './store.ts'
 const store = createStore(config.databaseUrl)
 const redis = createRedis(config.redisUrl)
 const queue = createQueue(redis)
-const app = await buildApp({ store, redis, queue, logger: { level: 'info' } })
+const app = await buildApp({
+  store, redis, queue, trustProxy: config.trustProxy, logger: { level: 'info' },
+})
 
 // Without listeners, a dropped connection would crash the process. /readyz reports the outage.
 store.pool.on('error', (error) => app.log.error(error, 'database connection lost'))

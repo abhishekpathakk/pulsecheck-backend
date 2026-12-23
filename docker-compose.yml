@@ -1,4 +1,4 @@
-# Local dependencies. The API and worker run on the host until Phase 2.
+# Postgres and Redis for local development and CI. The API and worker are not included.
 name: pulsecheck
 services:
   postgres:

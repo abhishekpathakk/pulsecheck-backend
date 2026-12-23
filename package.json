@@ -14,6 +14,7 @@
     "start:worker": "node src/worker.ts",
     "typecheck": "tsc",
     "test": "node --test 'src/**/*.test.ts'",
+    "test:coverage": "mkdir -p coverage && node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'src/**/*.test.ts' 'test/**/*.test.ts'",
     "test:integration": "node --test --test-concurrency=1 'test/**/*.test.ts'"
   },
   "dependencies": {

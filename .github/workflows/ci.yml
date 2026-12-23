@@ -213,6 +213,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: deploy # its key is available on main only, and can write to pulsecheck-argocd only
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -225,6 +228,7 @@ jobs:
       - name: Commit the new image digest
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # An old run that is started again must not bring back an old image.
           latest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
@@ -234,12 +238,21 @@ jobs:
           fi
           git config user.name "Abhishek Pathak"
           git config user.email "112613288+abhishekpathakk@users.noreply.github.com"
+          # Shown in the diff. A failed lookup must not stop a deployment, so then only the commit is shown.
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merge_commit_sha == env.GITHUB_SHA)][0].number // empty') \
+            || { pr=""; echo "::warning::Could not look up the pull request"; }
+          source=${pr:+$GITHUB_REPOSITORY#$pr}
+          source=${source:-none, pushed directly}
           # The other service may push at the same moment, so start again from its commit.
           for attempt in 1 2 3; do
             git fetch origin main && git reset --hard origin/main
-            scripts/set-digest.sh backend "$DIGEST" "$GITHUB_SHA"
+            old=$(sed -n 's/^    tag: "\(.*\)"$/\1/p' pulsecheck/backend/dev-aps1/chart/values.yaml)
+            scripts/set-digest.sh backend "$DIGEST" "$GITHUB_SHA" "$pr"
             git diff --quiet && { echo "Already deployed"; exit 0; }
-            git commit -am "deploy(backend): use image from ${GITHUB_SHA::7}" -m "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+            git commit -am "deploy(backend): use image from ${GITHUB_SHA::7}" \
+              -m "Pull request: $source" \
+              -m "Changes: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/${old:-main}...$GITHUB_SHA"
             git push origin HEAD:main && exit 0
             sleep $((attempt * 3))
           done

@@ -38,10 +38,10 @@ const instantCheck = async (target: typeof app, remoteAddress: string, forwarded
 })).statusCode
 const add = (url: string) => app.inject({ method: 'POST', url: '/api/monitors', payload: { url } })
 
-test('is ready when Postgres and Redis answer', async () => {
+test('is ready when Postgres answers', async () => {
   assert.equal((await app.inject('/readyz')).statusCode, 200)
 })
-test('is not ready, and does not hang, when Redis is frozen', async () => {
+test('keeps serving monitors, and does not hang, when Redis is frozen', async () => {
   // A server that accepts connections but never answers, like a frozen Redis.
   const sockets = new Set<Socket>()
   const frozen = createServer((socket) => void sockets.add(socket)).listen(0, '127.0.0.1')
@@ -50,7 +50,10 @@ test('is not ready, and does not hang, when Redis is frozen', async () => {
   stuck.on('error', () => {})
   const isolated = await buildApp({ store, redis: stuck, queue, check: fakeCheck })
   const started = Date.now()
-  assert.equal((await isolated.inject('/readyz')).statusCode, 503)
+  assert.equal((await isolated.inject('/readyz')).statusCode, 200)
+  assert.equal((await isolated.inject('/api/monitors')).statusCode, 200)
+  // The limit cannot be counted, so instant checks are refused, not left unlimited.
+  assert.equal(await instantCheck(isolated, '203.0.113.1'), 500)
   assert.ok(Date.now() - started < 3000)
   assert.equal((await isolated.inject('/healthz')).statusCode, 200)
   stuck.disconnect()

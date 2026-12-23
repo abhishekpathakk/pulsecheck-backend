@@ -11,7 +11,7 @@ const app = await buildApp({
   store, redis, queue, trustProxy: config.trustProxy, logger: { level: 'info' },
 })
 
-// Without listeners, a dropped connection would crash the process. /readyz reports the outage.
+// Without listeners, a dropped connection would crash the process.
 store.pool.on('error', (error) => app.log.error(error, 'database connection lost'))
 redis.on('error', (error) => app.log.error(error, 'redis error'))
 queue.on('error', (error) => app.log.error(error, 'queue error'))

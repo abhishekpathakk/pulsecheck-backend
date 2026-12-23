@@ -43,11 +43,12 @@ export async function buildApp({ store, redis, queue, check = checkUrl, logger =
     return reply.code(status).send({ error: message })
   })
 
-  // Live: the process responds. Ready: it can also reach what it depends on.
+  // Live: the process responds. Ready: it can also reach Postgres. Redis is left out on purpose:
+  // without it the monitor list still works, and taking every pod out of service would not help.
   app.get('/healthz', async () => ({ status: 'ok' }))
   app.get('/readyz', async (request, reply) => {
     try {
-      await Promise.all([store.ping(), redis.ping()])
+      await store.ping()
       return { status: 'ok' }
     } catch (error) {
       request.log.warn(error)

@@ -12,10 +12,10 @@ paths:
         "200": { description: Running }
   /readyz:
     get:
-      summary: Postgres and Redis are reachable
+      summary: Postgres is reachable
       responses:
         "200": { description: Ready }
-        "503": { description: A dependency is unreachable }
+        "503": { description: Postgres is unreachable }
   /api/checks:
     post:
       summary: Check a URL now, up to 20 a minute per client

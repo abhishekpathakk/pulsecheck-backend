@@ -14,8 +14,13 @@ const queue = createQueue(redis)
 await queue.waitUntilReady()
 
 // Schedules live in Redis under a fixed id, so starting more workers does not duplicate them.
-await queue.upsertJobScheduler('every-minute', { pattern: '* * * * *' }, { name: 'schedule' })
-await queue.upsertJobScheduler('every-hour', { pattern: '0 * * * *' }, { name: 'cleanup' })
+async function registerSchedules() {
+  await queue.upsertJobScheduler('every-minute', { pattern: '* * * * *' }, { name: 'schedule' })
+  await queue.upsertJobScheduler('every-hour', { pattern: '0 * * * *' }, { name: 'cleanup' })
+}
+await registerSchedules()
+// A replaced Redis starts empty. Without this, monitoring would stop until the worker restarts.
+redis.on('ready', () => registerSchedules().catch((error) => log.error(error, 'schedules not registered')))
 
 const worker = new Worker<JobData>(QUEUE_NAME, createProcessor(store, queue), {
   connection: redis,

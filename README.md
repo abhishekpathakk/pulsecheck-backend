@@ -47,7 +47,7 @@ Every pull request runs: secret scan (Gitleaks), types, tests and SonarQube, Cod
 | `POST /api/monitors` | Add a monitor |
 | `DELETE /api/monitors/:id` | Remove a monitor and its history |
 | `GET /healthz` | The process is running |
-| `GET /readyz` | Postgres and Redis are reachable |
+| `GET /readyz` | Postgres is reachable. Without Redis, only instant checks and new check runs stop |
 
 There is no login in v1, so do not expose this API publicly without access control in front of it.
 

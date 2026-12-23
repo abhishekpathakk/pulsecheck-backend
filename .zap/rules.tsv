@@ -1,0 +1,8 @@
+6	FAIL	(Path traversal)
+7	FAIL	(Remote file inclusion)
+40018	FAIL	(SQL injection)
+90019	FAIL	(Code injection)
+90020	FAIL	(Command injection)
+90022	FAIL	(Application error disclosure)
+100000	FAIL	(Server error response)
+10021	FAIL	(X-Content-Type-Options header)

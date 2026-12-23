@@ -1,0 +1,34 @@
+{
+  "name": "pulsecheck-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "migrate": "node --env-file-if-exists=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m migrations",
+    "dev:api": "node --watch --env-file-if-exists=.env src/api.ts",
+    "dev:worker": "node --watch --env-file-if-exists=.env src/worker.ts",
+    "start:api": "node src/api.ts",
+    "start:worker": "node src/worker.ts",
+    "typecheck": "tsc",
+    "test": "node --test 'src/**/*.test.ts'",
+    "test:coverage": "mkdir -p coverage && node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'src/**/*.test.ts' 'test/**/*.test.ts'",
+    "test:integration": "node --test --test-concurrency=1 'test/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.3.1",
+    "bullmq": "^6.9.0",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}

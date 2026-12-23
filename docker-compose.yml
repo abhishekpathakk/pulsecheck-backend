@@ -1,0 +1,30 @@
+# Local dependencies. The API and worker run on the host until Phase 2.
+name: pulsecheck
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pulsecheck
+      POSTGRES_PASSWORD: local-dev-only
+      POSTGRES_DB: pulsecheck
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      # -h forces TCP: the temporary server used during first start has no TCP listener.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pulsecheck"]
+      interval: 2s
+      retries: 20
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:56379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 20
+volumes:
+  postgres-data:
+  redis-data:
